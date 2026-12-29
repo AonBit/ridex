@@ -2,7 +2,13 @@ node_modules
 .next
 .env
 *.log
-prisma/data.db
-prisma/data.db-journal
+# SQLite databases and their sidecar files, at any depth below prisma/
+prisma/**/*.db
+prisma/**/*.db-journal
+prisma/**/*.db-wal
+prisma/**/*.db-shm
+prisma/**/*.sqlite*
+# Runtime data (database and uploads)
+/data/
 public/uploads/*
 !public/uploads/.gitkeep
