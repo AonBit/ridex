@@ -14,7 +14,7 @@ A private-deployable car rental website template with an admin panel.
 - No online booking/payment/order workflow.
 
 ## Quick Start
-1. Copy env:
+1. Copy env, then set `ADMIN_PASSWORD` in `.env` (at least 8 characters, there is no default):
    ```bash
    cp .env.example .env
    ```
@@ -30,9 +30,11 @@ A private-deployable car rental website template with an admin panel.
    - Public site: `http://localhost:3000`
    - Admin: `http://localhost:3000/admin`
 
-Seed admin credentials are in `.env`:
+The first start creates the admin user from these values in `.env`:
 - `ADMIN_EMAIL`
-- `ADMIN_PASSWORD`
+- `ADMIN_PASSWORD` (required while that user does not exist, at least 8 characters)
+
+Once the user exists, changing `ADMIN_PASSWORD` alone has no effect. See [Change the admin password](#change-the-admin-password).
 
 ## Deployment
 ```bash
@@ -44,17 +46,30 @@ docker compose up --build -d
 Every container start runs [`scripts/upgrade.sh`](scripts/upgrade.sh):
 
 1. `prisma generate` — refresh client
-2. `prisma db push --accept-data-loss` — apply schema changes
+2. `prisma db push` — apply schema changes; stops the startup if a change could lose data
 3. `migrate-uploads.mjs` — copy legacy `public/uploads` files and rewrite `/uploads/` paths to `/api/media/`
-4. `prisma:seed` — idempotent bootstrap data
+4. `prisma:seed` — create missing bootstrap records; never overwrites existing content or passwords
 5. `next start` — serve the app
 
-Pull a newer image and restart to upgrade an existing instance:
+Back up the data directory, then pull a newer image and restart to upgrade an existing instance:
 
 ```bash
 docker compose pull
 docker compose up -d
 ```
+
+If the startup stops because of possible data loss, follow [Schema changes that may lose data](docs/deployment-playbook.md#schema-changes-that-may-lose-data).
+
+### Change the admin password
+
+The admin panel has no password form. Set the new `ADMIN_PASSWORD` in `.env` (at least 8 characters), keep `ADMIN_EMAIL` set to the existing user. With Docker, first make sure `DATABASE_URL` is `file:/app/data/data.db`: with the local default from `.env.example` the database is not on the volume and is lost when the container is recreated. Then run:
+
+```bash
+docker compose up -d
+docker compose exec app npm run admin:reset-password
+```
+
+Without Docker, run `npm run admin:reset-password`. Sessions that are already signed in are not revoked: they stay valid until they expire, or until `AUTH_SECRET` / `NEXTAUTH_SECRET` is changed.
 
 For local production-style runs: `npm run start` (auto-upgrades via `prestart`)
 
@@ -80,11 +95,13 @@ Persisted data (survives upgrades):
 - `data/uploads/*` (uploaded media)
 
 ## APIs
-- `POST /api/upload` (multipart file)
+- `POST /api/upload` (multipart file, admin session required)
 - `GET /api/media/[filename]` (uploaded media)
 - `GET /api/theme`
-- `GET /api/export`
-- `POST /api/import`
+- `GET /api/export` (admin session required)
+- `POST /api/import` (admin session required)
+
+Endpoints that require an admin session return `401` when the request is not signed in.
 
 ## Docs
 - Editable fields matrix: `docs/editable-fields.md`

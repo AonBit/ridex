@@ -4,35 +4,53 @@ import { TOKUSHOHO_TEMPLATE_MD } from "../lib/legal-templates/tokushoho";
 
 const prisma = new PrismaClient();
 
-async function main() {
-  const email = process.env.ADMIN_EMAIL ?? "admin@ridex.local";
-  const password = process.env.ADMIN_PASSWORD ?? "ChangeMe123!";
+// Must match the minimum enforced by the login schema in lib/auth.ts.
+const MIN_PASSWORD_LENGTH = 8;
+
+/** Reads an env var, treating empty and whitespace-only values as unset. */
+function readEnv(name: string) {
+  const value = process.env[name];
+  return value?.trim() ? value : undefined;
+}
+
+/**
+ * Creates the bootstrap admin only when it is missing. An existing account is
+ * never modified, so a password changed after the first boot survives restarts.
+ */
+async function ensureAdmin() {
+  const configuredEmail = readEnv("ADMIN_EMAIL");
+  const existing = configuredEmail
+    ? await prisma.user.findUnique({ where: { email: configuredEmail }, select: { id: true } })
+    : await prisma.user.findFirst({ select: { id: true } });
+  if (existing) return;
+
+  const email = configuredEmail ?? "admin@ridex.local";
+  const password = readEnv("ADMIN_PASSWORD");
+  if (!password || password.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(
+      `Admin user "${email}" does not exist and ADMIN_PASSWORD is ${password ? "too short" : "not set"}. ` +
+        `Set ADMIN_PASSWORD to at least ${MIN_PASSWORD_LENGTH} characters and start again. No data was written by the seed.`
+    );
+  }
+
   const passwordHash = await bcrypt.hash(password, 10);
-
-  await prisma.user.upsert({
-    where: { email },
-    update: { passwordHash, role: "OWNER" },
-    create: { email, name: "Template Owner", passwordHash, role: "OWNER" }
+  await prisma.user.create({
+    data: { email, name: "Template Owner", passwordHash, role: "OWNER" }
   });
+  console.log(`[seed] Created admin user "${email}".`);
+}
 
-  await prisma.siteConfig.upsert({
-    where: { id: 1 },
-    update: {},
-    create: {
-      id: 1,
-      companyName: "Ridex",
-      companyTagline: "日本向けレンタカーソリューション",
-      contactPhone: "8 800 234 56 78",
-      contactEmail: "contact@ridex.local",
-      whatsapp: "8 800 234 56 78",
-      address: "東京都内・神奈川・大阪エリア対応",
-      businessHours: "月 - 土: 9:00 - 18:00",
-      logoPath: "/assets/images/logo.svg",
-      faviconPath: "/favicon.svg",
-      footerCopyright: "© 2022 codewithsadee. All Rights Reserved",
-      legalNotice: "日本全国向けにお得なレンタカー情報を提供。多様な車種から最適な一台を選べます。"
-    }
-  });
+/**
+ * Runs on every container start, so it must only ever create missing records.
+ * Never put values in an `update` clause here: it would revert admin edits.
+ */
+async function main() {
+  // SiteConfig is created last and marks a completed first run. It is read
+  // before any write so that an interrupted first run resumes on the next start.
+  const isFirstRun = !(await prisma.siteConfig.findUnique({ where: { id: 1 }, select: { id: true } }));
+
+  // Must stay ahead of every other write: it aborts when no admin can be created.
+  await ensureAdmin();
 
   await prisma.themeConfig.upsert({
     where: { id: 1 },
@@ -57,7 +75,7 @@ async function main() {
 
   await prisma.pageContent.upsert({
     where: { id: 1 },
-    update: { showFaq: true, showBlog: false, showTestimonials: false },
+    update: {},
     create: {
       id: 1,
       heroTitle: "日本で手軽にレンタカー予約",
@@ -77,7 +95,9 @@ async function main() {
     }
   });
 
-  if (!(await prisma.navItem.count())) {
+  // Demo rows are seeded on the first run only; otherwise deleting all of them in
+  // the admin panel would bring them back. The counts avoid duplicates on resume.
+  if (isFirstRun && !(await prisma.navItem.count())) {
     await prisma.navItem.createMany({
       data: [
         { label: "Home", href: "#home", sortOrder: 1 },
@@ -87,7 +107,7 @@ async function main() {
     });
   }
 
-  if (!(await prisma.fleetCar.count())) {
+  if (isFirstRun && !(await prisma.fleetCar.count())) {
     await prisma.fleetCar.createMany({
       data: [
         { name: "Toyota RAV4", brand: "Toyota", year: 2021, seats: 4, fuelType: "Hybrid", transmission: "Automatic", priceLabel: "¥14,800", mileageLabel: "6.1km / 1-litre", coverImagePath: "/assets/images/car-1.jpg", sortOrder: 1 },
@@ -100,7 +120,7 @@ async function main() {
     });
   }
 
-  if (!(await prisma.faqItem.count())) {
+  if (isFirstRun && !(await prisma.faqItem.count())) {
     await prisma.faqItem.createMany({
       data: [
         { locale: Locale.ja, question: "予約に必要な書類は？", answer: "運転免許証と身分証明書をご用意ください。", sortOrder: 1 },
@@ -154,7 +174,7 @@ async function main() {
     for (const [key, value] of Object.entries(entries)) {
       await prisma.localizedText.upsert({
         where: { key_locale: { key, locale } },
-        update: { value },
+        update: {},
         create: { key, locale, value }
       });
     }
@@ -233,22 +253,42 @@ async function main() {
 
     await prisma.localizedText.upsert({
       where: { key_locale: { key: "footer.region.title", locale } },
-      update: { value: footerRegionTitle },
+      update: {},
       create: { key: "footer.region.title", locale, value: footerRegionTitle }
     });
 
     await prisma.localizedText.upsert({
       where: { key_locale: { key: "footer.region.items", locale } },
-      update: { value: footerRegionItems },
+      update: {},
       create: { key: "footer.region.items", locale, value: footerRegionItems }
     });
   }
+
+  // Keep this last: it marks the first run as complete.
+  await prisma.siteConfig.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      id: 1,
+      companyName: "Ridex",
+      companyTagline: "日本向けレンタカーソリューション",
+      contactPhone: "8 800 234 56 78",
+      contactEmail: "contact@ridex.local",
+      whatsapp: "8 800 234 56 78",
+      address: "東京都内・神奈川・大阪エリア対応",
+      businessHours: "月 - 土: 9:00 - 18:00",
+      logoPath: "/assets/images/logo.svg",
+      faviconPath: "/favicon.svg",
+      footerCopyright: "© 2022 codewithsadee. All Rights Reserved",
+      legalNotice: "日本全国向けにお得なレンタカー情報を提供。多様な車種から最適な一台を選べます。"
+    }
+  });
 }
 
 main()
   .catch((error) => {
-    console.error(error);
-    process.exit(1);
+    console.error("[seed] Failed:", error instanceof Error ? error.message : error);
+    process.exitCode = 1;
   })
   .finally(async () => {
     await prisma.$disconnect();
