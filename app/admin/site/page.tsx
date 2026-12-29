@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { upsertFooterNeighborhoods } from "@/lib/actions";
 import { SectionCard, SubmitButton, TextArea, TextField } from "@/components/forms/base";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 const localeOptions = [
   { db: Locale.ja, app: "ja" },
@@ -12,6 +13,7 @@ const localeOptions = [
 ] as const;
 
 export default async function SiteInfoPage({ params }: { params?: { locale?: AppLocale } }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const localizedTexts = await prisma.localizedText.findMany({ where: { key: { in: ["footer.region.title", "footer.region.items"] } } });
   const messages = getMessages(locale);

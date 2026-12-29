@@ -2,8 +2,10 @@ import Link from "next/link";
 import { createCar } from "@/lib/actions";
 import { CheckField, SectionCard, SubmitButton, TextField } from "@/components/forms/base";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 export default async function NewCarPage({ params }: { params?: { locale?: AppLocale } }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const t = getMessages(locale).admin.carsPage;
 

@@ -1,0 +1,13 @@
+# Keep local databases and runtime data out of the image. The builder copies the
+# whole context and the runner stage copies /app/prisma from it.
+**/*.db
+**/*.db-journal
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite*
+/data
+
+.git
+.claude
+node_modules
+.next

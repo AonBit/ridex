@@ -3,8 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { ImageUploadField } from "@/components/forms/image-upload-field";
 import { SectionCard, SelectField, SubmitButton, TextArea, TextField } from "@/components/forms/base";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 export default async function BrandPage({ params }: { params?: { locale?: AppLocale } }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const site = await prisma.siteConfig.findUnique({ where: { id: 1 } });
   const t = getMessages(locale).admin.brandPage;

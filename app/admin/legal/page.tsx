@@ -4,6 +4,7 @@ import { LegalPageForm } from "@/components/admin/legal-page-form";
 import { SectionCard } from "@/components/forms/base";
 import { TOKUSHOHO_TEMPLATE_MD } from "@/lib/legal-templates/tokushoho";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 const legalSlugs = [
   { slug: "tokushoho", key: "tokushoho" },
@@ -13,6 +14,7 @@ const legalSlugs = [
 ] as const;
 
 export default async function LegalPage({ params }: { params?: { locale?: AppLocale } }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const legalPages = await prisma.legalPage.findMany({ where: { locale: Locale.ja } });
   const messages = getMessages(locale);
