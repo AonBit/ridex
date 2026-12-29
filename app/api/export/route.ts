@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdminRoute } from "@/lib/require-admin";
+
+// Never prerender: the response depends on the session and on live data.
+export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const unauthorized = await requireAdminRoute();
+  if (unauthorized) return unauthorized;
+
   const [siteConfig, themeConfig, pageContent, navItems, cars, blogPosts, faqItems, whyUsItems] = await Promise.all([
     prisma.siteConfig.findUnique({ where: { id: 1 } }),
     prisma.themeConfig.findUnique({ where: { id: 1 } }),

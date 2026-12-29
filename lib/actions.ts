@@ -9,6 +9,7 @@ import { parseFieldVisibilityFromForm } from "@/lib/car-visibility";
 import { toDbLocale } from "@/lib/i18n/locale-db";
 import { PAGE_CONTENT_KEYS } from "@/lib/page-content";
 import { normalizeStoredMediaPath } from "@/lib/media-url";
+import { requireAdminAction } from "@/lib/require-admin";
 import { LegalContentType, NavType, RentCtaType } from "@prisma/client";
 
 function toInt(value: FormDataEntryValue | null, fallback = 0) {
@@ -30,6 +31,8 @@ function revalidatePublicPaths() {
 }
 
 export async function updateSiteConfig(formData: FormData) {
+  await requireAdminAction();
+
   const rentCtaType = String(formData.get("rentCtaType") ?? "phone") as RentCtaType;
 
   await prisma.siteConfig.update({
@@ -55,6 +58,8 @@ export async function updateSiteConfig(formData: FormData) {
 }
 
 export async function updateThemeConfig(formData: FormData) {
+  await requireAdminAction();
+
   await prisma.themeConfig.update({
     where: { id: 1 },
     data: {
@@ -78,6 +83,8 @@ export async function updateThemeConfig(formData: FormData) {
 }
 
 export async function updatePageToggles(formData: FormData) {
+  await requireAdminAction();
+
   await prisma.pageContent.update({
     where: { id: 1 },
     data: {
@@ -90,6 +97,8 @@ export async function updatePageToggles(formData: FormData) {
 }
 
 export async function upsertLocalizedPageContent(formData: FormData) {
+  await requireAdminAction();
+
   const dbLocale = toDbLocale(String(formData.get("locale") ?? "ja"));
 
   for (const key of PAGE_CONTENT_KEYS) {
@@ -113,6 +122,8 @@ function revalidateCarPaths() {
 }
 
 export async function createCar(formData: FormData) {
+  await requireAdminAction();
+
   const locale = String(formData.get("locale") ?? "ja");
   const car = await prisma.fleetCar.create({
     data: {
@@ -135,6 +146,8 @@ export async function createCar(formData: FormData) {
 }
 
 export async function updateCar(formData: FormData) {
+  await requireAdminAction();
+
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
@@ -159,6 +172,8 @@ export async function updateCar(formData: FormData) {
 }
 
 export async function deleteCar(id: string) {
+  await requireAdminAction();
+
   if (!id) return;
 
   await prisma.fleetCar.delete({ where: { id } });
@@ -166,6 +181,8 @@ export async function deleteCar(id: string) {
 }
 
 export async function toggleCarPublished(id: string) {
+  await requireAdminAction();
+
   if (!id) return { isPublished: false };
 
   const car = await prisma.fleetCar.findUnique({ where: { id } });
@@ -181,6 +198,8 @@ export async function toggleCarPublished(id: string) {
 }
 
 export async function updateCarCover(id: string, path: string) {
+  await requireAdminAction();
+
   if (!id || !path) return;
 
   await prisma.fleetCar.update({
@@ -192,6 +211,8 @@ export async function updateCarCover(id: string, path: string) {
 }
 
 export async function createFaqItem(formData: FormData) {
+  await requireAdminAction();
+
   await prisma.faqItem.create({
     data: {
       locale: toDbLocale(String(formData.get("locale") ?? "ja")),
@@ -205,6 +226,8 @@ export async function createFaqItem(formData: FormData) {
 }
 
 export async function updateFaqItem(formData: FormData) {
+  await requireAdminAction();
+
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
@@ -221,6 +244,8 @@ export async function updateFaqItem(formData: FormData) {
 }
 
 export async function deleteFaqItem(id: string) {
+  await requireAdminAction();
+
   if (!id) return;
 
   await prisma.faqItem.delete({ where: { id } });
@@ -228,6 +253,8 @@ export async function deleteFaqItem(id: string) {
 }
 
 export async function createNavItem(formData: FormData) {
+  await requireAdminAction();
+
   await prisma.navItem.create({
     data: {
       label: String(formData.get("label") ?? ""),
@@ -242,6 +269,8 @@ export async function createNavItem(formData: FormData) {
 }
 
 export async function updateNavItem(formData: FormData) {
+  await requireAdminAction();
+
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
@@ -260,6 +289,8 @@ export async function updateNavItem(formData: FormData) {
 }
 
 export async function deleteNavItem(id: string) {
+  await requireAdminAction();
+
   if (!id) return;
 
   await prisma.navItem.delete({ where: { id } });
@@ -267,6 +298,8 @@ export async function deleteNavItem(id: string) {
 }
 
 export async function resetToRidexSnapshot() {
+  await requireAdminAction();
+
   await prisma.$transaction(async (tx) => {
     await tx.siteConfig.upsert({
       where: { id: 1 },
@@ -347,6 +380,8 @@ export async function resetToRidexSnapshot() {
 }
 
 export async function upsertLegalPage(formData: FormData) {
+  await requireAdminAction();
+
   const locale = toDbLocale(String(formData.get("locale") ?? "ja"));
   const slug = String(formData.get("slug") ?? "privacy");
   const title = String(formData.get("title") ?? "");
@@ -369,6 +404,8 @@ export async function upsertLegalPage(formData: FormData) {
 }
 
 export async function upsertCompanyInfo(formData: FormData) {
+  await requireAdminAction();
+
   const locale = toDbLocale(String(formData.get("locale") ?? "ja"));
   await prisma.companyInfo.upsert({
     where: { locale },
@@ -404,6 +441,8 @@ export async function upsertCompanyInfo(formData: FormData) {
 }
 
 export async function upsertFooterNeighborhoods(formData: FormData) {
+  await requireAdminAction();
+
   const locale = String(formData.get("locale") ?? "ja");
   const dbLocale = toDbLocale(locale);
   const title = String(formData.get("footerRegionTitle") ?? "");
