@@ -4,8 +4,10 @@ import { resolveMediaUrl } from "@/lib/media-url";
 import { SectionCard } from "@/components/forms/base";
 import { CarListActions } from "@/components/admin/car-list-actions";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 export default async function CarsPage({ params }: { params?: { locale?: AppLocale } }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const cars = await prisma.fleetCar.findMany({ orderBy: { sortOrder: "asc" } });
   const t = getMessages(locale).admin.carsPage;

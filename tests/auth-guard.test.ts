@@ -1,4 +1,4 @@
-// Static check: every server action and private route handler must start with its auth guard.
+// Static check: every server action, private route handler and admin page must start with its auth guard.
 // Anything the checker cannot verify is reported as a violation rather than skipped.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -10,9 +10,12 @@ const ROOT = path.resolve(__dirname, "..");
 const GUARD_MODULE = "@/lib/require-admin";
 const ACTION_GUARD = "requireAdminAction";
 const ROUTE_GUARD = "requireAdminRoute";
+const PAGE_GUARD = "requireAdminPage";
 
 const PUBLIC_ACTIONS = ["lib/actions.ts#loginWithCredentials", "lib/actions.ts#signOutFromAdmin"];
 const PUBLIC_ROUTE_DIRS = ["app/api/theme", "app/api/media/[...path]", "app/api/auth/[...nextauth]"];
+// Only redirects to the login page.
+const PUBLIC_ADMIN_PAGES = ["app/admin/login/page.tsx"];
 const HTTP_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 
 type Result = { checked: string[]; violations: string[] };
@@ -197,6 +200,37 @@ function checkRoute(file: string, source: string): Result {
   return result;
 }
 
+/** A page must guard its default export, or only re-export the default of another admin page. */
+function checkPage(file: string, source: string): Result {
+  const sourceFile = parse(file, source);
+  const result: Result = { checked: [file], violations: [] };
+  const violation = (message: string) => result.violations.push(`${file}: ${message}`);
+  let pages = 0;
+
+  for (const statement of sourceFile.statements) {
+    if (isTypeOnly(statement)) continue;
+    if (ts.isExportDeclaration(statement)) {
+      const target = statement.moduleSpecifier;
+      const clause = statement.exportClause;
+      const onlyDefault =
+        !!clause && ts.isNamedExports(clause) && clause.elements.length === 1 && clause.elements[0].getText() === "default";
+      if (onlyDefault && target && ts.isStringLiteral(target) && /^@\/app\/admin\/(.+\/)?page$/.test(target.text)) pages++;
+      else violation(`unverifiable export: ${statement.getText()}`);
+    } else if (ts.isFunctionDeclaration(statement) && hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) {
+      pages++;
+      const [first] = statement.body?.statements ?? [];
+      const guarded = !!first && ts.isExpressionStatement(first) && isAwaitedCall(first.expression, PAGE_GUARD);
+      if (!guarded) violation(`first statement must be "await ${PAGE_GUARD}(...)"`);
+      else if (!importsGuard(sourceFile, PAGE_GUARD)) violation(`${PAGE_GUARD} must be imported from ${GUARD_MODULE}`);
+    } else if (ts.isExportAssignment(statement) || hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+      // Includes generateMetadata, which could read data without a guard.
+      violation(`unverifiable export: ${statement.getText().split("\n")[0]}`);
+    }
+  }
+  if (pages !== 1) violation("no verifiable default export");
+  return result;
+}
+
 /** Repository-relative POSIX paths of all source files below `dir`. */
 function sourceFiles(dir: string): string[] {
   return readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -232,6 +266,17 @@ test("every private route handler is guarded", () => {
     .map((file) => checkRoute(file, read(file)));
 
   assert.ok(results.flatMap((result) => result.checked).length > 0, "no private route handlers were found");
+  assert.deepEqual(results.flatMap((result) => result.violations), []);
+});
+
+test("every admin page is guarded", () => {
+  const pages = sourceFiles("app").filter((file) => /^app\/(\[locale\]\/)?admin\/(.+\/)?page\.[jt]sx?$/.test(file));
+  for (const file of PUBLIC_ADMIN_PAGES) assert.ok(pages.includes(file), `stale allowlist entry: ${file}`);
+
+  for (const root of ["app/admin/", "app/[locale]/admin/"]) {
+    assert.ok(pages.some((file) => file.startsWith(root) && !PUBLIC_ADMIN_PAGES.includes(file)), `no pages in ${root}`);
+  }
+  const results = pages.filter((file) => !PUBLIC_ADMIN_PAGES.includes(file)).map((file) => checkPage(file, read(file)));
   assert.deepEqual(results.flatMap((result) => result.violations), []);
 });
 
@@ -282,4 +327,27 @@ test("checker rejects unguarded or unverifiable route handlers", () => {
   }
   const good = `${header}export const dynamic = "force-dynamic";\nexport async function POST() { ${guard} }`;
   assert.deepEqual(checkRoute("app/api/sample/route.ts", good).violations, []);
+});
+
+test("checker rejects unguarded or unverifiable admin pages", () => {
+  const header = `import { requireAdminPage } from "@/lib/require-admin";\n`;
+  const samples = {
+    missingGuard: `${header}export default async function Page() { return load(); }`,
+    guardNotFirst: `${header}export default async function Page() { const d = await load(); await requireAdminPage(); return d; }`,
+    notAwaited: `${header}export default async function Page() { requireAdminPage(); return load(); }`,
+    defaultExpression: `${header}const Page = async () => load();\nexport default Page;`,
+    foreignReExport: `export { default } from "@/components/page";`,
+    metadata: `${header}export async function generateMetadata() { return load(); }\nexport default async function Page() { await requireAdminPage(); }`,
+    localGuard: `async function requireAdminPage() {}\nexport default async function Page() { await requireAdminPage(); }`,
+    empty: ""
+  };
+  for (const [label, source] of Object.entries(samples)) {
+    assert.notDeepEqual(checkPage("app/admin/sample/page.tsx", source).violations, [], label);
+  }
+  for (const good of [
+    `${header}export default async function Page() { await requireAdminPage("ja"); return load(); }`,
+    `export { default } from "@/app/admin/cars/[id]/page";`
+  ]) {
+    assert.deepEqual(checkPage("app/admin/sample/page.tsx", good).violations, []);
+  }
 });

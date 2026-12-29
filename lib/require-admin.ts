@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { normalizeLocale } from "@/lib/i18n";
 
 // Do not add "use server" here: every export of such a module becomes a public endpoint.
 
@@ -16,6 +17,16 @@ async function hasAdminSession() {
 export async function requireAdminAction(): Promise<void> {
   if (!(await hasAdminSession())) {
     redirect("/login");
+  }
+}
+
+/**
+ * Guard for admin pages. Must be the first statement of the page: Next.js renders pages
+ * alongside their layout, so a redirect in the layout does not keep page data out of the response.
+ */
+export async function requireAdminPage(locale?: string): Promise<void> {
+  if (!(await hasAdminSession())) {
+    redirect(`/${normalizeLocale(locale)}/login`);
   }
 }
 

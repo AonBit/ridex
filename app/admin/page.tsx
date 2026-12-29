@@ -2,8 +2,10 @@ import Link from "next/link";
 import { getAdminData } from "@/lib/data";
 import { resetToRidexSnapshot } from "@/lib/actions";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 export default async function AdminPage({ params }: { params?: { locale?: AppLocale } }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const data = await getAdminData();
   const t = getMessages(locale).admin.dashboard;

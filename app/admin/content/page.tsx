@@ -4,6 +4,7 @@ import { LOCALE_OPTIONS } from "@/lib/i18n/locale-db";
 import { PAGE_CONTENT_KEYS } from "@/lib/page-content";
 import { CheckField, SectionCard, SubmitButton, TextArea, TextField } from "@/components/forms/base";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 const LONG_FIELDS = new Set(["page.heroSubtitle", "page.seoDescription"]);
 
@@ -20,6 +21,7 @@ const FIELD_LABELS: Record<(typeof PAGE_CONTENT_KEYS)[number], keyof ReturnType<
 };
 
 export default async function ContentPage({ params }: { params?: { locale?: AppLocale } }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const { page, localizedTexts } = await getAdminData();
   const t = getMessages(locale).admin.contentPage;

@@ -4,8 +4,10 @@ import { LOCALE_OPTIONS } from "@/lib/i18n/locale-db";
 import { FaqItemActions } from "@/components/admin/faq-item-actions";
 import { SectionCard, SubmitButton, TextArea, TextField } from "@/components/forms/base";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 export default async function FaqPage({ params }: { params?: { locale?: AppLocale } }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const { faq } = await getAdminData();
   const t = getMessages(locale).admin.faqPage;

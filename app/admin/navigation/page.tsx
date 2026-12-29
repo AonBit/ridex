@@ -3,8 +3,10 @@ import { getAdminData } from "@/lib/data";
 import { NavItemActions } from "@/components/admin/nav-item-actions";
 import { CheckField, SectionCard, SelectField, SubmitButton, TextField } from "@/components/forms/base";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 export default async function NavigationPage({ params }: { params?: { locale?: AppLocale } }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const { navItems } = await getAdminData();
   const t = getMessages(locale).admin.navigationPage;

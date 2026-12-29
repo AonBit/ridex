@@ -11,6 +11,7 @@ import {
 import { CheckField, SectionCard, SubmitButton, TextField } from "@/components/forms/base";
 import { CoverUploadField } from "@/components/forms/cover-upload-field";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 const VISIBILITY_LABELS: Record<CarVisibilityField, keyof ReturnType<typeof getMessages>["admin"]["carsPage"]> = {
   brand: "showBrand",
@@ -27,6 +28,7 @@ export default async function EditCarPage({
 }: {
   params?: { locale?: AppLocale; id?: string };
 }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const id = params?.id ?? "";
   const car = await prisma.fleetCar.findUnique({ where: { id } });

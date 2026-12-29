@@ -4,8 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { upsertCompanyInfo } from "@/lib/actions";
 import { SectionCard, SubmitButton, TextField } from "@/components/forms/base";
 import { getMessages, type AppLocale } from "@/lib/i18n";
+import { requireAdminPage } from "@/lib/require-admin";
 
 export default async function CompanyPage({ params }: { params?: { locale?: AppLocale } }) {
+  await requireAdminPage(params?.locale);
   const locale = params?.locale ?? "ja";
   const companyInfo = await prisma.companyInfo.findUnique({ where: { locale: Locale.ja } });
   const messages = getMessages(locale);
