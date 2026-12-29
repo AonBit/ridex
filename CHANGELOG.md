@@ -1,3 +1,30 @@
+## v0.1.7 (2026-12-29)
+
+### Breaking Changes
+- 修改 `ADMIN_PASSWORD` 后重启不再改变已有管理员的密码；请更新 `.env` 并重建容器，再执行 `npm run admin:reset-password`。
+- 不再提供默认管理员密码：需要创建管理员而 `ADMIN_PASSWORD` 未设置或少于 8 位时，启动会报错退出。
+- 可能丢失数据的 schema 变更默认会中止启动并保持数据库不变；备份后可用 `PRISMA_ACCEPT_DATA_LOSS=true` 执行一次。
+- `/api/upload`、`/api/import`、`/api/export` 需要管理员登录会话，未登录返回 401。
+
+### Features
+- 新增 `npm run admin:reset-password`，用于重置已有管理员的密码。
+
+### Fixes
+- 后台 server actions、后台页面及上传、导入、导出接口统一在服务端校验登录会话。
+- 修复每次启动都会重置后台内容、页面开关和管理员密码的问题；演示车辆、FAQ 与导航仅在首次初始化时写入。
+- 修复 `/api/export` 在构建时被静态化，导致导出内容为空的问题。
+
+### Improvements
+- 导入数据增加字段校验；上传限制为 5 MB，按文件内容识别 JPG/PNG，并由服务端生成文件名。
+- 同步更新 README、部署手册与环境变量模板。
+
+### Others
+- 停止跟踪本地 SQLite 数据库，并新增 `.dockerignore` 避免数据库文件进入镜像。
+- 新增 ESLint 配置与自动化测试（`npm test`）。
+- 数据库 schema 无变更；回退到 v0.1.6 或更早版本前请先备份数据目录，旧版本启动时会重置后台内容和管理员密码。
+
+Tests: `npm run lint`, `npm test`, `npm run build`
+
 ## v0.1.6 (2026-06-07)
 
 ### Breaking Changes
